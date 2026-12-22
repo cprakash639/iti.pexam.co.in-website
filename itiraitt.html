@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GOVT ITI RAJAULI, NAWADA - Smart Attendance</title>
+    <style>
+        /* BASE STYLES */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e6f2ff; /* Light Blue Background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+        }
+        .container {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 500px;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            border-top: 5px solid #0056b3;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .header h2 {
+            color: #0056b3;
+            margin: 0;
+            font-size: 22px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .header h3 {
+            color: #555;
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+            width: 100%;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        /* Mobile-friendly inputs */
+        input, select {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+            background-color: #fff;
+            appearance: none;
+            -webkit-appearance: none;
+            transition: border-color 0.3s;
+        }
+        select {
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007CB2%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 15px top 50%;
+            background-size: 12px auto;
+        }
+        input:focus, select:focus {
+            border-color: #0056b3;
+            outline: none;
+            box-shadow: 0 0 5px rgba(0,86,179,0.2);
+        }
+        input.error-border {
+            border-color: #dc3545;
+            background-color: #fff8f8;
+        }
+        input.auto-calc {
+            background-color: #e9ecef;
+            color: #495057;
+            font-weight: bold;
+        }
+        button {
+            width: 100%;
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            padding: 16px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:active {
+            background-color: #004494;
+            transform: translateY(1px);
+        }
+        button:hover {
+            background-color: #004494;
+        }
+        #status-msg {
+            text-align: center;
+            margin-top: 15px;
+            font-weight: bold;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        @media (max-width: 480px) {
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+            .container {
+                padding: 20px;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            body {
+                padding: 0;
+                background-color: #fff;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h2>GOVT ITI RAJAULI</h2>
+            <h2>NAWADA</h2>
+        </div>
+
+        <form name="submit-to-google-sheet">
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Current Date</label>
+                    <input type="text" id="dateField" name="Date" class="auto-calc" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Session</label>
+                    <select name="Session" id="sessionSelect" required>
+                        <option value="" disabled selected>Select Session</option>
+                        <option value="2024-2026">2024-2026</option>
+                        <option value="2025-2027">2025-2027</option>
+                        <option value="2025-2026">2025-2026</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Trade Name</label>
+                    <select name="Trade Name" id="tradeSelect" required>
+                        <option value="" disabled selected>Select Trade</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Unit</label>
+                    <select name="Unit" id="unitSelect" required>
+                        <option value="" disabled selected>Select Unit</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Instructor Name</label>
+                <input type="text" name="Instructor Name" placeholder="Enter Instructor Name" required>
+            </div>
+
+            <div class="form-group">
+                <label>Total Sanctioned Seat Per Unit</label>
+                <input type="number" name="Total Sanctioned" id="totalSanctioned" class="auto-calc" readonly required>
+            </div>
+
+            <div class="form-group">
+                <label>Total Enrolled Per Unit</label>
+                <input type="number" name="Total Enrolled" id="totalEnrolled" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Current Enrolled</label>
+                    <input type="number" name="Current Students" id="currentStudents" required>
+                </div>
+                <div class="form-group">
+                    <label>Present Students</label>
+                    <input type="number" name="Present Students" id="presentStudents" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Present % (Auto)</label>
+                    <input type="text" name="Present %" id="presentPct" class="auto-calc" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Absent % (Auto)</label>
+                    <input type="text" name="Absent %" id="absentPct" class="auto-calc" readonly>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Absent Students</label>
+                <!-- Added name attribute so this column appears in Google Sheet -->
+                <input type="number" name="Absent Students" id="absentStudents" class="auto-calc" readonly>
+            </div>
+
+            <button type="submit" id="submitBtn">Submit Attendance</button>
+        </form>
+
+        <div id="status-msg"></div>
+    </div>
+
+    <script>
+        // 1. DATE SETUP
+        function setDate() {
+            const today = new Date();
+            const day = String(today.getDate()).padStart(2, '0');
+            const month = today.toLocaleString('default', { month: 'short' }); 
+            const year = today.getFullYear();
+            document.getElementById('dateField').value = `${day}-${month}-${year}`;
+        }
+        setDate(); 
+
+        // 2. CONFIGURATION DATA
+        // Map sessions to their specific trades and unit rules
+        const sessionData = {
+            "2024-2026": {
+                trades: ["Electrician", "Fitter", "ICTSM", "Electronics Mechanic"],
+                units: {
+                    // Default rule: All trades in this session have Unit 1
+                    "default": ["Unit 1"] 
+                }
+            },
+            "2025-2027": {
+                trades: ["Electrician", "Fitter", "ICTSM", "Electronics Mechanic"],
+                units: {
+                    // Default rule: All trades in this session have Unit 1
+                    "default": ["Unit 1"]
+                }
+            },
+            "2025-2026": {
+                trades: ["Welder", "Mechanic Diesel", "Plumber"],
+                units: {
+                    // Specific rules
+                    "Welder": ["Unit 1", "Unit 2"],
+                    "Mechanic Diesel": ["Unit 1", "Unit 2"],
+                    "Plumber": ["Unit 1", "Unit 2"]
+                }
+            }
+        };
+
+        const sessionSelect = document.getElementById('sessionSelect');
+        const tradeSelect = document.getElementById('tradeSelect');
+        const unitSelect = document.getElementById('unitSelect');
+
+        // NEW: Seat Counts Mapping (Per Unit)
+        const seatCounts = {
+            "Mechanic Diesel": 24,
+            "Welder": 20,
+            "Plumber": 20,
+            "Electrician": 20,
+            "Fitter": 20,
+            "ICTSM": 24,
+            "Electronics Mechanic": 24
+        };
+        const totalSanctionedInput = document.getElementById('totalSanctioned');
+
+        // 3. TRADE LOGIC
+        function updateTrades() {
+            const session = sessionSelect.value;
+            tradeSelect.innerHTML = '<option value="" disabled selected>Select Trade</option>';
+            unitSelect.innerHTML = '<option value="" disabled selected>Select Unit</option>';
+            
+            // Reset sanctioned seats when session changes
+            totalSanctionedInput.value = "";
+
+            if (session && sessionData[session]) {
+                const trades = sessionData[session].trades;
+                trades.forEach(trade => {
+                    const option = document.createElement("option");
+                    option.value = trade;
+                    option.textContent = trade;
+                    tradeSelect.appendChild(option);
+                });
+            }
+        }
+
+        // 4. UNIT LOGIC
+        function updateUnits() {
+            const session = sessionSelect.value;
+            const trade = tradeSelect.value;
+            unitSelect.innerHTML = '<option value="" disabled selected>Select Unit</option>';
+
+            // Auto-fill Sanctioned Seats
+            if (trade && seatCounts[trade]) {
+                totalSanctionedInput.value = seatCounts[trade];
+            } else {
+                totalSanctionedInput.value = "";
+            }
+
+            if (session && trade && sessionData[session]) {
+                let units = [];
+                const config = sessionData[session].units;
+
+                // Check if specific units exist for this trade, otherwise use default/generic list
+                if (config[trade]) {
+                    units = config[trade];
+                } else if (config["default"]) {
+                    units = config["default"];
+                } else {
+                    units = ["Unit 1"]; // Fallback
+                }
+
+                units.forEach(unit => {
+                    const option = document.createElement('option');
+                    option.value = unit;
+                    option.textContent = unit;
+                    unitSelect.appendChild(option);
+                });
+            }
+        }
+
+        sessionSelect.addEventListener('change', updateTrades);
+        tradeSelect.addEventListener('change', updateUnits);
+
+
+        // 5. CALCULATION LOGIC (Counts & Percentages)
+        const totalEnrolledInput = document.getElementById('totalEnrolled'); 
+        const currentInput = document.getElementById('currentStudents');
+        const presentInput = document.getElementById('presentStudents');
+        const absentInput = document.getElementById('absentStudents');
+        
+        // New percentage fields
+        const presentPctInput = document.getElementById('presentPct');
+        const absentPctInput = document.getElementById('absentPct');
+
+        function calculateStats() {
+            // Remove error borders if user is typing
+            currentInput.classList.remove('error-border');
+            presentInput.classList.remove('error-border');
+            totalEnrolledInput.classList.remove('error-border');
+            
+            const current = parseInt(currentInput.value) || 0;
+            const present = parseInt(presentInput.value) || 0;
+            
+            // A. Calculate Absent Count
+            if (current > 0) {
+                const absentVal = current - present;
+                // Only show if positive
+                absentInput.value = absentVal >= 0 ? absentVal : 0; 
+
+                // B. Calculate Percentages
+                // Formula: (Present / Current Enrolled) * 100
+                const presentPercentage = (present / current) * 100;
+                const absentPercentage = ((current - present) / current) * 100;
+
+                // Fix to 2 decimal places
+                if(presentPercentage >= 0 && presentPercentage <= 100) {
+                     presentPctInput.value = presentPercentage.toFixed(2) + '%';
+                     absentPctInput.value = absentPercentage.toFixed(2) + '%';
+                } else {
+                     presentPctInput.value = "";
+                     absentPctInput.value = "";
+                }
+
+            } else {
+                absentInput.value = "";
+                presentPctInput.value = "";
+                absentPctInput.value = "";
+            }
+        }
+        currentInput.addEventListener('input', calculateStats);
+        presentInput.addEventListener('input', calculateStats);
+
+
+        // 6. SUBMIT TO GOOGLE SHEET
+        // Using the latest URL provided in the conversation
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbyYYFve5j11XSSy-0LpiK-Mt6TPvcV2Pdb6gauo2unEn7r4VQopk11Cuw6YXecmvrkA/exec'; 
+        
+        const form = document.forms['submit-to-google-sheet'];
+        const msg = document.getElementById('status-msg');
+        const btn = document.getElementById('submitBtn');
+
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+
+            // --- VALIDATION START ---
+            const total = parseInt(totalEnrolledInput.value) || 0;
+            const current = parseInt(currentInput.value) || 0;
+            const present = parseInt(presentInput.value) || 0;
+
+            if (current > total) {
+                msg.innerText = "❌ Error: 'Current Enrolled' cannot be greater than 'Total Enrolled'.";
+                msg.style.color = "red";
+                currentInput.classList.add('error-border');
+                return;
+            }
+
+            if (present > current) {
+                msg.innerText = "❌ Error: 'Present Students' cannot be greater than 'Current Enrolled'.";
+                msg.style.color = "red";
+                presentInput.classList.add('error-border');
+                return;
+            }
+            // --- VALIDATION END ---
+
+            btn.disabled = true;
+            btn.innerText = "Submitting...";
+            msg.innerText = "";
+
+            fetch(scriptURL, { method: 'POST', body: new FormData(form)})
+                .then(response => {
+                    msg.innerHTML = "✅ Data Saved Successfully!";
+                    msg.style.color = "green";
+                    form.reset();
+                    
+                    // Reset Logic
+                    setDate();
+                    tradeSelect.innerHTML = '<option value="" disabled selected>Select Trade</option>';
+                    unitSelect.innerHTML = '<option value="" disabled selected>Select Unit</option>';
+                    currentInput.classList.remove('error-border');
+                    presentInput.classList.remove('error-border');
+                    totalEnrolledInput.classList.remove('error-border');
+
+                    btn.disabled = false;
+                    btn.innerText = "Submit Attendance";
+                    setTimeout(() => { msg.innerHTML = ""; }, 4000);
+                })
+                .catch(error => {
+                    msg.innerHTML = "❌ Error! Check internet connection.";
+                    msg.style.color = "red";
+                    btn.disabled = false;
+                    btn.innerText = "Submit Attendance";
+                });
+        });
+    </script>
+
+</body>
+</html>

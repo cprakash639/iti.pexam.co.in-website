@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Records Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas for Screenshot functionality -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        /* Custom Scrollbar for the table container */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+        }
+        
+        /* Loader Animation */
+        .loader {
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 2px solid #ffffff;
+            width: 16px;
+            height: 16px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Enforced Lock Styling */
+        .batch-enforced-lock {
+            background-color: #f8fafc; /* Slate 50 */
+            opacity: 0.7;
+            pointer-events: none;
+            position: relative;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800" id="mainDashboard">
+
+    <!-- Top Navigation -->
+    <nav class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 text-white p-2 rounded-lg">
+                        <i class="fas fa-laptop-code text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight">ITI Online</h1>
+                        <p class="text-xs text-slate-500 font-medium">Student Management System</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <!-- Status Indicator -->
+                    <span id="sheetConnectionStatus" class="hidden px-3 py-1 bg-green-50 text-green-600 rounded-full text-xs font-bold border border-green-200 flex items-center gap-2">
+                        <i class="fas fa-link"></i> Connected
+                    </span>
+                    <span id="sheetDisconnectedStatus" class="hidden px-3 py-1 bg-red-50 text-red-600 rounded-full text-xs font-bold border border-red-200 flex items-center gap-2">
+                        <i class="fas fa-wifi-slash"></i> No Script URL
+                    </span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Stats Overview Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- Active Count Card -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500 mb-1">Active Students</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statActive">0</h3>
+                </div>
+                <div class="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600">
+                    <i class="fas fa-users text-xl"></i>
+                </div>
+            </div>
+
+            <!-- Remaining Spots Card -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-sm font-medium text-slate-500">Capacity Status</p>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600" id="statMaxBadge">Max: -</span>
+                </div>
+                <div class="flex items-end gap-2">
+                    <h3 class="text-3xl font-bold text-slate-800" id="statRemaining">-</h3>
+                    <p class="text-sm text-slate-400 mb-1">spots left</p>
+                </div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="capacityBar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Batch Info Card -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center justify-between relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-sm font-medium text-slate-500 mb-1">Current Batch</p>
+                    <h3 class="text-lg font-bold text-slate-800 truncate max-w-[200px]" id="statTrade">Select Trade</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="statSession">Session Not Set</p>
+                </div>
+                <div class="w-12 h-12 bg-orange-50 rounded-full flex items-center justify-center text-orange-500 relative z-10">
+                    <i class="fas fa-layer-group text-xl"></i>
+                </div>
+                <!-- Background decoration -->
+                <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-orange-50 rounded-full opacity-50"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT COLUMN: Entry Form (Sticky on Desktop) -->
+            <div class="lg:col-span-4 lg:sticky lg:top-24 space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                        <h2 class="font-semibold text-slate-800 flex items-center gap-2">
+                            <i class="fas fa-pen-to-square text-indigo-500"></i> Registration
+                        </h2>
+                        <button type="button" id="batchLockBtn" onclick="toggleBatchLock()" 
+                            class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 transition flex items-center shadow-sm">
+                            <i class="fas fa-lock-open mr-1.5"></i> Lock Batch
+                        </button>
+                    </div>
+
+                    <form id="studentForm" class="p-6 space-y-5">
+                        <!-- Hidden field for editing mode -->
+                        <input type="hidden" id="editingId" value="">
+
+                        <!-- Batch Settings Group -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-4 transition-all relative" id="batchFieldsContainer">
+                            <!-- Overlay Lock Message -->
+                            <div id="enforcedLockMessage" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-50/50 backdrop-blur-[1px] rounded-xl border border-slate-200">
+                                <div class="bg-white px-3 py-1.5 rounded-lg shadow-sm border border-slate-200 text-xs font-semibold text-slate-500 flex items-center gap-2">
+                                    <i class="fas fa-lock text-indigo-500"></i> Active Batch
+                                </div>
+                            </div>
+
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">Batch Configuration</label>
+                            </div>
+                            
+                            <!-- Limit Input -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Active students in your trade: <span class="text-red-400">*</span></label>
+                                <input type="number" id="maxStudentsLimit" placeholder="e.g. 24" required min="1" oninput="updateCountDisplay()"
+                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm font-semibold text-slate-700 transition disabled:bg-slate-100 disabled:text-slate-400">
+                            </div>
+
+                            <!-- Instructor Input -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Instructor Name: <span class="text-red-400">*</span></label>
+                                <input type="text" id="instructorName" placeholder="e.g. Mr. Sharma" required
+                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm font-semibold text-slate-700 transition disabled:bg-slate-100 disabled:text-slate-400">
+                            </div>
+
+                            <!-- Session & Trade Row -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Session</label>
+                                    <select id="session" required onchange="handleSessionChange()"
+                                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                        <option value="" disabled selected>Select</option>
+                                        <option value="2024-2026">2024-2026</option>
+                                        <option value="2025-2026">2025-2026</option>
+                                        <option value="2025-2027">2025-2027</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Trade</label>
+                                    <select id="trade" required onchange="handleTradeChange()"
+                                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                        <option value="" disabled selected>Select Session First</option>
+                                        <!-- Options populated by JavaScript -->
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Unit Row -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Unit</label>
+                                <select id="unit" required 
+                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                    <option value="" disabled selected>Select Unit</option>
+                                    <!-- Options populated by JavaScript -->
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Student Details Group -->
+                        <div class="space-y-4" id="studentDetailsGroup">
+                            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block border-b pb-1">Student Information</label>
+                            
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">First Name</label>
+                                    <input type="text" id="firstName" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Last Name</label>
+                                    <input type="text" id="lastName" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Date of Birth</label>
+                                <input type="date" id="dob" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition text-slate-500 disabled:bg-slate-100 disabled:text-slate-400">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                                    <input type="email" id="email" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Mobile</label>
+                                    <input type="tel" id="mobile" required pattern="[0-9]{10}" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-sm transition disabled:bg-slate-100 disabled:text-slate-400">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 flex gap-3">
+                            <button type="button" onclick="cancelEdit()" id="resetBtn" class="flex-1 px-4 py-2.5 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 focus:outline-none transition">
+                                Reset
+                            </button>
+                            <button type="submit" id="saveBtn" class="flex-[2] px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 shadow-lg shadow-indigo-500/30 transition flex items-center justify-center gap-2">
+                                <span id="saveBtnText">Add Student</span>
+                            </button>
+                            <button type="button" id="finalUploadBtn" onclick="uploadFinalBatch()" class="hidden flex-[2] px-4 py-2.5 text-sm font-medium text-white bg-green-600 rounded-xl hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-500/20 shadow-lg shadow-green-500/30 transition flex items-center justify-center gap-2 animate-bounce">
+                                <i class="fas fa-cloud-upload-alt text-lg"></i> 
+                                <span>Upload Class Data</span>
+                                <div id="uploadLoader" class="loader hidden"></div>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Data Table -->
+            <div class="lg:col-span-8 space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-full min-h-[600px]">
+                    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-white rounded-t-2xl">
+                        <h2 class="font-semibold text-slate-800 flex items-center gap-2">
+                            <i class="fas fa-list text-slate-400"></i> Student List
+                        </h2>
+                        <span id="recordCount" class="hidden"></span> 
+                    </div>
+                    
+                    <div id="studentTableContainer" class="overflow-auto flex-grow custom-scrollbar rounded-b-2xl">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase bg-slate-50 sticky top-0 z-10 shadow-sm">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 font-semibold w-16">Sr.</th>
+                                    <th scope="col" class="px-6 py-3 font-semibold">Student Profile</th>
+                                    <th scope="col" class="px-6 py-3 font-semibold">Batch Details</th>
+                                    <th scope="col" class="px-6 py-3 font-semibold text-right w-24">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-100">
+                                <!-- Empty State -->
+                                <tr id="emptyRow">
+                                    <td colspan="4" class="px-6 py-20 text-center">
+                                        <div class="flex flex-col items-center justify-center text-slate-300">
+                                            <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                                                <i class="fas fa-user-plus text-2xl"></i>
+                                            </div>
+                                            <p class="text-sm font-medium text-slate-500">No students registered yet</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="px-6 py-3 border-t border-slate-100 bg-slate-50 rounded-b-2xl text-xs text-slate-400 flex justify-between items-center">
+                        <p>Data stored locally until batch full</p>
+                        <p id="screenshotHint" class="hidden text-emerald-600 font-semibold"><i class="fas fa-camera mr-1"></i> Screenshot on upload</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Store student data
+        let students = [];
+        
+        // =========================================================================
+        // IMPORTANT: PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+        // Example: 'https://script.google.com/macros/s/AKfycbx.../exec'
+        // =========================================================================
+        let scriptURL = 'https://script.google.com/macros/s/AKfycbz5gnNEu7hUHHQ7h48_F9ucnoerRfBH268At2Z0Tkb6j8_9iobB7mjg3xhol7S6bKaU/exec'; 
+        // =========================================================================
+
+        let editingStudentId = null;
+        let isBatchLockEnforced = false;
+
+        // Trade Data Configuration
+        const sessionTrades = {
+            "2024-2026": ["ELECTRICIAN", "WIREMAN", "ELECTRONICS MECHANIC", "ICTSM", "FITTER", "MACHINIST", "TURNER", "MMV", "RACT"],
+            "2025-2027": ["ELECTRICIAN", "WIREMAN", "ELECTRONICS MECHANIC", "ICTSM", "FITTER", "MACHINIST", "TURNER", "MMV", "RACT"],
+            "2025-2026": ["WELDER", "FOUNDARYMAN", "MECHANIC TRACTOR"]
+        };
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Default populate trades for first session if not loaded from settings
+            if (!localStorage.getItem('studentBatchSettings')) {
+                populateTrades();
+            }
+            loadBatchSettings();
+            updateSheetStatus();
+            updateDashboardStats(); 
+        });
+
+        function handleSessionChange() {
+            populateTrades();
+            updateUnitOptions();
+            updateDashboardStats();
+        }
+
+        function handleTradeChange() {
+            updateUnitOptions();
+            updateDashboardStats();
+        }
+
+        function populateTrades() {
+            const sessionSelect = document.getElementById('session');
+            const tradeSelect = document.getElementById('trade');
+            const selectedSession = sessionSelect.value;
+            const currentTrade = tradeSelect.value; 
+
+            // Clear options
+            tradeSelect.innerHTML = '<option value="" disabled selected>Select Trade</option>';
+            
+            if (sessionTrades[selectedSession]) {
+                sessionTrades[selectedSession].forEach(trade => {
+                    const option = document.createElement('option');
+                    option.value = trade;
+                    option.textContent = trade;
+                    tradeSelect.appendChild(option);
+                });
+            }
+            
+            // Restore trade selection if valid for new session
+            if (currentTrade && sessionTrades[selectedSession] && sessionTrades[selectedSession].includes(currentTrade)) {
+                tradeSelect.value = currentTrade;
+            }
+        }
+
+        function updateUnitOptions() {
+            const tradeSelect = document.getElementById('trade');
+            const unitSelect = document.getElementById('unit');
+            const sessionSelect = document.getElementById('session');
+            const selectedTrade = tradeSelect.value;
+            const selectedSession = sessionSelect.value;
+            
+            // Clear existing options
+            unitSelect.innerHTML = '<option value="" disabled selected>Select Unit</option>';
+
+            let units = [];
+
+            if (selectedTrade) {
+                if (selectedSession === '2025-2026') {
+                    // Logic for 2025-26
+                    if (selectedTrade === 'WELDER') {
+                        units = ['Unit A', 'Unit B'];
+                    } else {
+                        // FOUNDARYMAN, MECHANIC TRACTOR
+                        units = ['Unit 1'];
+                    }
+                } else if (selectedSession === '2025-2027') {
+                    // Logic for 2025-27
+                    if (selectedTrade === 'ELECTRICIAN') {
+                        units = ['Unit A', 'Unit B', 'Unit C', 'Unit D'];
+                    } else if (selectedTrade === 'FITTER') {
+                        units = ['Unit A', 'Unit B', 'Unit C'];
+                    } else {
+                        units = ['Unit 1'];
+                    }
+                } else if (selectedSession === '2024-2026') {
+                    // Logic for 2024-26
+                    if (selectedTrade === 'ELECTRICIAN') {
+                        units = ['Unit A', 'Unit B', 'Unit C'];
+                    } else if (selectedTrade === 'FITTER') {
+                        units = ['Unit A', 'Unit B'];
+                    } else {
+                        units = ['Unit 1'];
+                    }
+                } else {
+                    // Default fallback
+                    units = ['Unit 1'];
+                }
+            }
+
+            units.forEach(u => {
+                const option = document.createElement('option');
+                option.value = u;
+                option.textContent = u;
+                unitSelect.appendChild(option);
+            });
+        }
+
+        function updateSheetStatus() {
+            const connectedEl = document.getElementById('sheetConnectionStatus');
+            const disconnectedEl = document.getElementById('sheetDisconnectedStatus');
+            
+            if (scriptURL && scriptURL.trim() !== '') {
+                connectedEl.classList.remove('hidden');
+                disconnectedEl.classList.add('hidden');
+            } else {
+                connectedEl.classList.add('hidden');
+                disconnectedEl.classList.remove('hidden');
+            }
+        }
+
+        // --- Dashboard Stats & Logic ---
+        function updateDashboardStats() {
+            const count = students.length;
+            const maxInput = document.getElementById('maxStudentsLimit');
+            const maxVal = parseInt(maxInput.value) || 0;
+            const remaining = maxVal ? (maxVal - count) : 0;
+            
+            checkBatchConsistency();
+            
+            document.getElementById('statActive').innerText = count;
+            document.getElementById('statMaxBadge').innerText = `Max: ${maxVal || '-'}`;
+            document.getElementById('statRemaining').innerText = maxVal ? (remaining >= 0 ? remaining : 0) : '-';
+            
+            // Limit Reached Logic (Workflow Switch)
+            const saveBtn = document.getElementById('saveBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const uploadBtn = document.getElementById('finalUploadBtn');
+            const studentFields = ['firstName', 'lastName', 'dob', 'email', 'mobile'];
+            
+            if (maxVal > 0 && count >= maxVal) {
+                // MAX REACHED: Show Upload Button, Hide Add Button
+                saveBtn.classList.add('hidden');
+                resetBtn.classList.add('hidden');
+                uploadBtn.classList.remove('hidden');
+                
+                // Disable Input Fields
+                studentFields.forEach(id => {
+                    document.getElementById(id).disabled = true;
+                });
+                
+                document.getElementById('screenshotHint').classList.remove('hidden');
+                
+            } else {
+                // NOT FULL: Show Add Button
+                saveBtn.classList.remove('hidden');
+                resetBtn.classList.remove('hidden');
+                uploadBtn.classList.add('hidden');
+                
+                // Enable Inputs
+                studentFields.forEach(id => {
+                    document.getElementById(id).disabled = false;
+                });
+                
+                document.getElementById('screenshotHint').classList.add('hidden');
+            }
+
+            // Progress Bar
+            const bar = document.getElementById('capacityBar');
+            if (maxVal > 0) {
+                const percentage = Math.min((count / maxVal) * 100, 100);
+                bar.style.width = `${percentage}%`;
+                
+                if (percentage >= 100) {
+                    bar.classList.remove('bg-emerald-500', 'bg-yellow-500');
+                    bar.classList.add('bg-red-500');
+                } else if (percentage >= 80) {
+                    bar.classList.remove('bg-emerald-500', 'bg-red-500');
+                    bar.classList.add('bg-yellow-500');
+                } else {
+                    bar.classList.remove('bg-yellow-500', 'bg-red-500');
+                    bar.classList.add('bg-emerald-500');
+                }
+            } else {
+                bar.style.width = '0%';
+            }
+
+            const trade = document.getElementById('trade').value;
+            const session = document.getElementById('session').value;
+            document.getElementById('statTrade').innerText = trade || 'Select Trade';
+            document.getElementById('statSession').innerText = session || 'Session Not Set';
+        }
+
+        // --- Screenshot Logic ---
+        function takeScreenshot(onComplete) {
+            // Scroll to top
+            window.scrollTo(0, 0);
+
+            const element = document.body;
+            const tableContainer = document.getElementById('studentTableContainer');
+            
+            // Save state
+            const originalOverflow = tableContainer.style.overflow;
+            const originalHeight = tableContainer.style.height;
+            const originalFlexGrow = tableContainer.style.flexGrow;
+            
+            // EXPAND TABLE: Make container fit all content
+            tableContainer.style.overflow = 'visible';
+            tableContainer.style.height = 'auto';
+            tableContainer.style.flexGrow = '0'; 
+            
+            // Slight delay to ensure browser renders style change
+            setTimeout(() => {
+                html2canvas(element, { 
+                    scale: 1, 
+                    logging: false, 
+                    useCORS: true,
+                    // Force capture of full expanded height
+                    height: element.scrollHeight,
+                    windowHeight: element.scrollHeight
+                }).then(canvas => {
+                    // REVERT STYLES immediately
+                    tableContainer.style.overflow = originalOverflow;
+                    tableContainer.style.height = originalHeight;
+                    tableContainer.style.flexGrow = originalFlexGrow;
+                    
+                    const link = document.createElement('a');
+                    link.download = `student_list_batch_complete_${new Date().toISOString().slice(0,10)}.png`;
+                    link.href = canvas.toDataURL("image/png");
+                    link.click();
+                    
+                    if (onComplete) onComplete();
+                });
+            }, 800); 
+        }
+
+        // --- Batch Locking Logic ---
+        function checkBatchConsistency() {
+            const hasStudents = students.length > 0;
+            if (hasStudents) {
+                if (!isBatchLockEnforced) {
+                    applyLockState(true, true);
+                }
+            } else {
+                if (isBatchLockEnforced) {
+                    const stored = localStorage.getItem('studentBatchSettings');
+                    applyLockState(!!stored, false);
+                }
+            }
+        }
+
+        function toggleBatchLock() {
+            if (isBatchLockEnforced) {
+                alert("Cannot change batch details while students are active. Please delete all students first.");
+                return;
+            }
+            const isLocked = document.getElementById('trade').disabled;
+            if (isLocked) {
+                unlockBatch();
+            } else {
+                lockBatch();
+            }
+        }
+
+        function lockBatch() {
+            const limit = document.getElementById('maxStudentsLimit').value;
+            const trade = document.getElementById('trade').value;
+            const unit = document.getElementById('unit').value;
+            const session = document.getElementById('session').value;
+            const instructor = document.getElementById('instructorName').value;
+
+            if (!limit || !trade || !unit || !session || !instructor) {
+                alert("Please fill all Batch Details (including Instructor Name) before locking.");
+                return;
+            }
+
+            const batchSettings = { limit, trade, unit, session, instructor };
+            localStorage.setItem('studentBatchSettings', JSON.stringify(batchSettings));
+            applyLockState(true, false);
+        }
+
+        function unlockBatch() {
+            applyLockState(false, false);
+        }
+
+        function loadBatchSettings() {
+            const stored = localStorage.getItem('studentBatchSettings');
+            if (stored) {
+                const settings = JSON.parse(stored);
+                document.getElementById('maxStudentsLimit').value = settings.limit;
+                document.getElementById('session').value = settings.session;
+                
+                // IMPORTANT: Populate trades based on loaded session
+                populateTrades();
+                document.getElementById('trade').value = settings.trade;
+                
+                // IMPORTANT: Populate units based on the loaded trade 
+                updateUnitOptions();
+                document.getElementById('unit').value = settings.unit;
+                
+                document.getElementById('instructorName').value = settings.instructor || '';
+                
+                applyLockState(true, false);
+            }
+            updateDashboardStats();
+        }
+
+        function applyLockState(locked, enforced) {
+            const fields = ['maxStudentsLimit', 'trade', 'unit', 'session', 'instructorName'];
+            const btn = document.getElementById('batchLockBtn');
+            const lockMsg = document.getElementById('enforcedLockMessage');
+
+            fields.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = locked;
+            });
+            
+            isBatchLockEnforced = enforced;
+
+            if (enforced) {
+                btn.innerHTML = '<i class="fas fa-lock mr-1.5"></i> Locked (Active)';
+                btn.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('bg-white', 'text-slate-600', 'hover:text-indigo-600', 'shadow-sm');
+                if (lockMsg) lockMsg.classList.remove('hidden');
+            } else if (locked) {
+                btn.innerHTML = '<i class="fas fa-lock mr-1.5"></i> Unlock';
+                btn.classList.add('bg-indigo-50', 'text-indigo-600', 'border-indigo-200');
+                btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200', 'cursor-not-allowed', 'bg-slate-100', 'text-slate-400');
+                if (lockMsg) lockMsg.classList.add('hidden');
+            } else {
+                btn.innerHTML = '<i class="fas fa-lock-open mr-1.5"></i> Lock Batch';
+                btn.classList.remove('bg-indigo-50', 'text-indigo-600', 'border-indigo-200', 'cursor-not-allowed', 'bg-slate-100', 'text-slate-400');
+                btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200', 'hover:text-indigo-600', 'shadow-sm');
+                if (lockMsg) lockMsg.classList.add('hidden');
+            }
+        }
+
+        // --- Add Student (Local Only) ---
+        document.getElementById('studentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // Additional Check
+            const maxInput = document.getElementById('maxStudentsLimit');
+            if (!maxInput.value) {
+                alert('Please set the Class Limit first.');
+                maxInput.focus();
+                return;
+            }
+            const maxLimit = parseInt(maxInput.value);
+            
+            // Just in case form wasn't disabled fast enough
+            if (!editingStudentId && students.length >= maxLimit) {
+                alert(`Limit Reached! Use the Upload button.`);
+                return;
+            }
+
+            const studentData = {
+                firstName: document.getElementById('firstName').value,
+                lastName: document.getElementById('lastName').value,
+                dob: document.getElementById('dob').value,
+                email: document.getElementById('email').value,
+                mobile: document.getElementById('mobile').value,
+                trade: document.getElementById('trade').value,
+                unit: document.getElementById('unit').value,
+                // Year removed
+                session: document.getElementById('session').value,
+                instructor: document.getElementById('instructorName').value,
+                synced: false // Always false initially
+            };
+
+            const finalSrNo = editingStudentId || (students.length > 0 ? Math.max(...students.map(s => s.srNo)) + 1 : 1);
+            const newStudent = { ...studentData, srNo: finalSrNo };
+
+            if (editingStudentId) {
+                const index = students.findIndex(s => s.srNo === editingStudentId);
+                if (index !== -1) students[index] = newStudent;
+                editingStudentId = null;
+                
+                // Reset Button UI
+                const saveBtn = document.getElementById('saveBtn');
+                saveBtn.innerHTML = '<span id="saveBtnText">Add Student</span>';
+                saveBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                saveBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+            } else {
+                students.push(newStudent);
+            }
+
+            refreshTableStatus();
+            clearStudentFields();
+            updateDashboardStats(); // Checks limit and switches to Upload button if full
+            
+            document.getElementById('firstName').focus();
+        });
+
+        // --- FINAL BATCH UPLOAD (Limit Reached) ---
+        async function uploadFinalBatch() {
+            if (!scriptURL || scriptURL.trim() === '') {
+                alert("Error: No Google Sheet Script URL found. Please check code.");
+                return;
+            }
+
+            const btn = document.getElementById('finalUploadBtn');
+            const loader = document.getElementById('uploadLoader');
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+            btn.querySelector('span').innerText = "Uploading to Cloud...";
+
+            try {
+                // Send ALL students
+                await fetch(scriptURL, {
+                    method: 'POST',
+                    body: JSON.stringify(students)
+                });
+                
+                // Mark all as synced
+                students.forEach(s => s.synced = true);
+                
+                refreshTableStatus();
+                
+                // IMPORTANT: Screenshot logic handles the reset now
+                alert("Success! All students uploaded to Google Sheet. \n\nClick OK to save screenshot and start a new batch.");
+                
+                // Start screenshot, then reset
+                takeScreenshot(() => {
+                    // This runs AFTER screenshot is downloaded
+                    resetApplication();
+                });
+
+            } catch (error) {
+                console.error("Upload failed", error);
+                alert("Upload failed. Please check internet connection.");
+                
+                // Reset button state on failure
+                btn.disabled = false;
+                loader.classList.add('hidden');
+                btn.querySelector('span').innerText = "Upload Class Data";
+            }
+        }
+        
+        function resetApplication() {
+            // Clear Data
+            students = [];
+            
+            // Reset UI components
+            refreshTableStatus();
+            updateDashboardStats(); // This re-enables inputs because count (0) < limit
+            clearStudentFields();
+            
+            // Reset Upload Button state (though it will be hidden by updateDashboardStats)
+            const btn = document.getElementById('finalUploadBtn');
+            const loader = document.getElementById('uploadLoader');
+            btn.disabled = false;
+            loader.classList.add('hidden');
+            btn.querySelector('span').innerText = "Upload Class Data";
+            
+            // Optional: Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- Edit Logic ---
+        function editRow(btn) {
+            const row = btn.closest('tr');
+            const srNo = parseInt(row.dataset.id);
+            const student = students.find(s => s.srNo === srNo);
+
+            if (!student) return;
+
+            document.getElementById('firstName').value = student.firstName;
+            document.getElementById('lastName').value = student.lastName;
+            document.getElementById('dob').value = student.dob;
+            document.getElementById('email').value = student.email;
+            document.getElementById('mobile').value = student.mobile;
+            
+            editingStudentId = srNo;
+            const saveBtn = document.getElementById('saveBtn');
+            saveBtn.innerHTML = '<span>Update Student</span>';
+            saveBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            saveBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+
+            document.querySelector('#studentForm').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            clearStudentFields();
+            editingStudentId = null;
+            const saveBtn = document.getElementById('saveBtn');
+            saveBtn.innerHTML = '<span id="saveBtnText">Add Student</span>';
+            saveBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+            saveBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+        }
+
+        function clearStudentFields() {
+            const fields = ['firstName', 'lastName', 'dob', 'email', 'mobile'];
+            fields.forEach(id => document.getElementById(id).value = '');
+        }
+        
+        function renderRow(student, prepend = false) {
+            const tableBody = document.getElementById('tableBody');
+            const row = document.createElement('tr');
+            row.className = "bg-white hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0";
+            row.dataset.id = student.srNo;
+            
+            // Local (Pending) vs Cloud (Synced) Icon
+            const syncIcon = student.synced 
+                ? `<div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto" title="Uploaded"><i class="fas fa-check"></i></div>`
+                : `<div class="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto animate-pulse" title="Local - Pending Upload"><i class="fas fa-cloud-upload-alt"></i></div>`;
+
+            row.innerHTML = `
+                <td class="px-6 py-4 font-semibold text-slate-400">#${students.length}</td>
+                <td class="px-6 py-4">
+                    <div class="flex flex-col">
+                        <span class="font-bold text-slate-800">${student.firstName} ${student.lastName}</span>
+                        <div class="text-xs text-slate-500 mt-1 flex flex-col gap-1">
+                            <span><i class="fas fa-phone text-slate-300 w-4"></i> ${student.mobile}</span>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-6 py-4">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2 py-1 rounded border border-indigo-100">${student.trade}</span>
+                            <span class="bg-slate-100 text-slate-600 text-xs font-semibold px-2 py-1 rounded border border-slate-200">${student.unit}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                             ${syncIcon} <span class="text-xs text-slate-400">${student.synced ? 'Synced' : 'Pending'}</span>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-6 py-4 text-right">
+                    <div class="flex items-center justify-end space-x-2">
+                        <button onclick="editRow(this)" class="text-slate-400 hover:text-blue-500 p-2 rounded-lg hover:bg-blue-50 transition" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                </td>
+            `;
+
+            if (prepend) {
+                tableBody.insertBefore(row, tableBody.firstChild);
+            } else {
+                tableBody.appendChild(row);
+            }
+        }
+        
+        function refreshTableStatus() {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = ''; 
+            students.forEach(s => renderRow(s, true));
+            updateSrNo();
+        }
+
+        function deleteRow(btn) {
+            // Function logic kept for integrity, but button removed from UI
+            if(confirm('Remove this student from the list?')) {
+                const row = btn.closest('tr');
+                const srNo = parseInt(row.dataset.id);
+                const index = students.findIndex(s => s.srNo === srNo);
+                if (index > -1) students.splice(index, 1);
+                if (editingStudentId === srNo) cancelEdit();
+                
+                row.remove();
+                
+                const tableBody = document.getElementById('tableBody');
+                if (tableBody.children.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr id="emptyRow">
+                            <td colspan="4" class="px-6 py-20 text-center">
+                                <div class="flex flex-col items-center justify-center text-slate-300">
+                                    <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                                        <i class="fas fa-user-plus text-2xl"></i>
+                                    </div>
+                                    <p class="text-sm font-medium text-slate-500">No students registered yet</p>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }
+                updateSrNo();
+                updateDashboardStats();
+            }
+        }
+
+        function updateSrNo() {
+            const rows = document.querySelectorAll('#tableBody tr:not(#emptyRow)');
+            rows.forEach((row, index) => {
+                row.cells[0].innerText = `#${rows.length - index}`;
+            });
+        }
+    </script>
+</body>
+</html>
+

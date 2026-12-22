@@ -1,0 +1,14 @@
+# Local backup archive
+ITI.rar
+*.rar
+
+# Sensitive local config (keep out of public repo)
+config/database.php
+
+# Temporary preview files
+_preview_home.html
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,26 @@
+# Security: Disable PHP execution in uploads directory
+# Prevent direct execution of uploaded files
+
+# Disable PHP execution
+<FilesMatch "\.php$">
+    Order Deny,Allow
+    Deny from all
+</FilesMatch>
+
+# Disable script execution
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|pl|py|pyc|pyo|jsp|asp|aspx|sh|cgi|exe|bat|cmd)$">
+    Order Deny,Allow
+    Deny from all
+</FilesMatch>
+
+# Only allow specific safe file types
+<FilesMatch "\.(jpg|jpeg|png|gif|webp|pdf)$">
+    Order Allow,Deny
+    Allow from all
+</FilesMatch>
+
+# Disable directory listing
+Options -Indexes
+
+# Disable .htaccess override in subdirectories
+AllowOverride None
